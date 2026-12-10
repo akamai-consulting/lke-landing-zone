@@ -62,7 +62,10 @@ The cutover happens **per cluster**, not all at once. The promotion path is
       ingress-nginx→Gateway API) and the in-place upgrade path. For 6.0.0 → 6.1.0
       read [the 6.1.0 upgrade note](designs/apl-core-v61-upgrade.md) — in
       particular the **apl-operator annotation that must be applied before the
-      upgrade rolls**.
+      upgrade rolls**. For 6.3 → 6.5 read [the 6.5 upgrade note](designs/apl-core-v65-upgrade.md):
+      no pre-upgrade action, but apl-core 6.5 default-denies Loki and removes
+      the in-cluster git-server once BYO-Git is configured — its lab checklist
+      says what to verify.
 - [ ] **Mirror `apl-values/` to an HTTPS-reachable Git host** (the placeholder
       is `https://github.com/<org>/apl-values.git`). apl-core's values
       schema enforces `^https?://.+` on the values-repo URL; SSH is not

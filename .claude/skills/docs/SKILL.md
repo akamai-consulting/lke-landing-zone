@@ -183,7 +183,7 @@ Index real estate is the scarcest in the repo, and it is the one place a reader
 assumes everything listed is current. Point-in-time records do not belong there
 even when they are excellent:
 
-- **Version-pair upgrade designs** (`apl-core-v6-migration`, `apl-core-v61-upgrade`)
+- **Version-pair upgrade designs** (`apl-core-v6-migration`, `apl-core-v61-upgrade`, `apl-core-v65-upgrade`)
   are records of a move that already happened. They live in
   [`docs/designs/README.md`](../../../docs/designs/README.md) with a status.
 - **ADRs and designs generally** — one row pointing at each index, never rows per

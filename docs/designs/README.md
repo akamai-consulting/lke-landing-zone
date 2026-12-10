@@ -54,6 +54,7 @@ doing its job. Links are still checked.
 | [obj-sse-c-gateway](obj-sse-c-gateway.md) | Built, **not deployed** — `spec.components.objProxy` is default-disabled and the activating DNS rewrite is outside the kustomization on purpose. |
 | [apl-core-v6-migration](apl-core-v6-migration.md) | apl-core 5.x → 6.x. Pinned to GA `v6.0.0`; validate in lab before any non-lab environment. |
 | [apl-core-v61-upgrade](apl-core-v61-upgrade.md) | apl-core 6.0 → 6.1. Baseline moved, pinned to GA `v6.1.0`; same lab-first caveat. |
+| [apl-core-v65-upgrade](apl-core-v65-upgrade.md) | apl-core 6.3 → 6.5. Baseline moved, pinned to GA `v6.5.1`; two runtime breaks fixed (Loki ingress, git-server re-seed); three follow-ups open. Same lab-first caveat. |
 | [apl-overlay-obj-native](apl-overlay-obj-native.md) | Adopting apl-core-native object storage; runtime behaviour still unconfirmed on a live cluster. |
 
 ### Proposed — analysed, not built
