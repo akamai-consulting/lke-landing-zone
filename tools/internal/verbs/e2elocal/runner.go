@@ -235,10 +235,16 @@ func (r *Runner) collect(st Step, files map[string]string) error {
 		r.Env[varName] = outs[key]
 	}
 	if b, err := os.ReadFile(files["GITHUB_STEP_SUMMARY"]); err == nil && len(b) > 0 {
-		f, err := os.OpenFile(filepath.Join(r.RunDir, "summary.md"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		// Best-effort: a lost summary must not fail the step, but it is said
+		// out loud — a silently short summary.md reads as a step that wrote none.
+		path := filepath.Join(r.RunDir, "summary.md")
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 		if err == nil {
-			fmt.Fprintf(f, "\n## %s\n\n%s\n", st.Name, b)
-			f.Close()
+			_, werr := fmt.Fprintf(f, "\n## %s\n\n%s\n", st.Name, b)
+			err = errors.Join(werr, f.Close())
+		}
+		if err != nil {
+			r.logf("warning: %s: step summary not saved to %s: %v\n", st.Name, path, err)
 		}
 	}
 	return nil
