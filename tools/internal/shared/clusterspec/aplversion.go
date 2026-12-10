@@ -23,26 +23,23 @@ import (
 // with 6.1.0 (upstream ADR 2026-06-02-release-branch-per-cycle) changed the
 // published Chart.yaml to `version: v6.1.0`, and the chart git tag from
 // `apl-6.0.0` to `apl-v6.1.0`. That convention has held since (verified against
-// the published index for this pin: `version: v6.3.0`, tag `apl-v6.3.0`).
-// `helm --version 6.3.0` still RESOLVES (helm treats the flag as a semver
-// constraint and v6.3.0 normalises to 6.3.0), but only with an "unable to find
+// the published index for this pin: `version: v6.5.1`, tag `apl-v6.5.1`).
+// `helm --version 6.5.1` still RESOLVES (helm treats the flag as a semver
+// constraint and v6.5.1 normalises to 6.5.1), but only with an "unable to find
 // exact version requested" warning, so we carry the exact published string.
 // Every comparison here goes through AplSemver, which strips the prefix — a spec
-// pinned to a bare "6.3.0" is still DriftNone.
+// pinned to a bare "6.5.1" is still DriftNone.
 //
-// v6.3.0 is a MINOR over v6.2.1, so an instance still pinned to v6.2.1 (or the
-// older v6.2.0) now classifies as AplChartDriftMinor, which WARNS and never
-// blocks — the routine mid-rollout signal, not a wedge. apl-core's top-level
-// values-schema.yaml is the SAME BLOB across v6.2.0, v6.2.1 and v6.3.0 (git sha
-// 9502538c), so the rendered values.yaml LLZ owns needs no change and nothing
-// downstream of this constant moves with it. Two upstream changes in this release
-// touch behaviour LLZ works around, and BOTH are no-ops for us at their defaults:
-// the apl-operator now carries a readinessProbe (linode/apl-core#3464) but it is
-// process-alive unless operator.readiness.gateOnReadiness is set (default false),
-// so it does NOT collapse LLZ's own wait-apl-pipeline gate — do not opt in; and
-// the operator applies server-side (#3452) to dodge the 256KB last-applied
-// annotation ceiling, internal to the operator and needing nothing from LLZ.
-const BaselineAplChartVersion = "v6.3.0"
+// v6.5.1 is two minors over v6.3.0 (v6.4.x was never a baseline), so an instance
+// still pinned to v6.3.0 or older classifies as AplChartDriftMinor, which WARNS
+// and never blocks. The env-tree contract the apl-overlay reconciler writes is
+// unchanged across the span (src/common/repo.ts keeps every kind and path LLZ
+// writes; only the AplUser/AplKms maps and the `.dec` merge handling went), and
+// although values-schema.yaml moved twice (9502538c -> a0953e77 at v6.4.0 ->
+// 208d69aa at v6.5.0), every key it removed is one LLZ never renders. What DID
+// move is recorded in docs/designs/apl-core-v65-upgrade.md — read it before the
+// next bump, not this comment.
+const BaselineAplChartVersion = "v6.5.1"
 
 // AplBaselineHistory is every apl-core chart version an llz release has targeted,
 // oldest first, WITH THE CURRENT BASELINE AS THE LAST ELEMENT.
@@ -62,7 +59,7 @@ const BaselineAplChartVersion = "v6.3.0"
 // A plain "previous baselines" list would have rotted the first time someone
 // bumped and forgot to append — and the failure would have been silent, because a
 // missing entry only means an old pin stops being recognised as ours.
-var AplBaselineHistory = []string{"6.0.0", "v6.1.0", "v6.2.0", "v6.2.1", "v6.3.0"}
+var AplBaselineHistory = []string{"6.0.0", "v6.1.0", "v6.2.0", "v6.2.1", "v6.3.0", "v6.5.1"}
 
 // WasAplBaseline reports whether a pin names a version llz has ever targeted.
 //

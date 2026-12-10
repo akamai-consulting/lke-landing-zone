@@ -458,7 +458,7 @@ jobs:
       # one thing apl-core doesn't: a public device-flow OIDC client (llz) carrying
       # the openid scope, so operators can `llz openbao login`. Best-effort (any
       # Keycloak failure warns + exits 0), so it never wedges the bootstrap. Reads
-      # the admin creds from the in-cluster keycloak/platform-admin-credentials Secret.
+      # the master-realm admin creds from the in-cluster keycloak/keycloak-initial-admin Secret.
       - name: Configure Keycloak device-flow client
         if: steps.ensure.outputs.available == 'true'
         continue-on-error: true

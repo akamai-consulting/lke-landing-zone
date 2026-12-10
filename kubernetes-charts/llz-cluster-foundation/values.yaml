@@ -276,10 +276,56 @@ networkPolicies:
       - port: 8888   # OTel Collector internal telemetry (otelcol_*)
         protocol: TCP
 
+  # Ingress to apl-core's Loki GATEWAY (the push path). apl-core v6.5 ships its
+  # own Loki NetworkPolicies, ON by default (apps.loki.networkPolicies.enabled):
+  # one selects EVERY Loki pod, and the gateway admits only apl-core's own
+  # otel/platform-logs collector. The OpenBao promtail sidecar's egress allow
+  # (llz-openbao-platform) is then necessary but no longer sufficient — every
+  # audit push is dropped at the gateway, the audit stream goes dark, and only
+  # `llz ci assert-openbao-audit` notices.
+  #
+  # The list RESTATES apl-core's own collector on purpose. On an apl-core older
+  # than 6.5 nothing else selects the gateway, so this policy is the one that
+  # makes it ingress-default-deny — listing only OpenBao would cut apl-core's
+  # log pipeline there. On 6.5+ the collector entry is redundant (NPs are
+  # additive). That collector is the ONLY in-platform gateway client on 6.3 and
+  # 6.5.1 alike (Grafana queries loki-query-frontend:3101, not the gateway), so
+  # the policy is correct on both sides of the upgrade. An adopter with its own
+  # Loki pusher adds it here.
+  #
+  # :8080 is the gateway POD port — Cilium evaluates on the post-DNAT target,
+  # not the Service's :80.
+  lokiGatewayIngress:
+    enabled: true
+    namespace: monitoring
+    port: 8080
+    gatewayPodLabels:
+      app.kubernetes.io/name: loki
+      app.kubernetes.io/instance: loki
+      app.kubernetes.io/component: gateway
+    from:
+      # OpenBao audit device -> promtail sidecar.
+      - namespace: llz-openbao
+        podLabels:
+          app.kubernetes.io/name: openbao
+      # apl-core's platform log collector (mirrors its loki-gateway-platform-policy).
+      - namespace: otel
+        podLabels:
+          app.kubernetes.io/instance: otel.platform-logs
+      # `llz ci assert-network-enforcement`'s scratch namespace (empty podLabels =
+      # every pod in it). Its netpol check dials this gateway as the target its
+      # OWN default-deny-egress must block; if Loki's ingress blocked it first,
+      # the check would pass having proved nothing about egress enforcement.
+      # Admitting it here leaves the probe's egress policy as the only thing that
+      # can stop the dial. Coupling tested in assertnetwork (both sides read).
+      - namespace: llz-net-enforce-probe
+        podLabels: {}
+
 # ─────────────────────────────────────────────────────────────────────────────
-# CoreDNS *.internal rewrite. apl-core publishes Istio ServiceEntries for
-# *.internal hostnames (harbor.internal, keycloak.internal, …) but ServiceEntries
-# register hostnames only in the MESH — they create no CoreDNS records. Non-meshed
+# CoreDNS *.internal rewrite. apl-core up to 6.4 published Istio ServiceEntries for
+# *.internal hostnames (harbor.internal, keycloak.internal, …) — 6.5 removed them
+# (#3784), leaving this rewrite the only in-cluster resolution path — but
+# ServiceEntries register hostnames only in the MESH — they create no CoreDNS records. Non-meshed
 # pods (apl-keycloak-operator, oauth2-proxy with sidecar.istio.io/inject=false,
 # init containers) fall through to cluster CoreDNS and get NXDOMAIN, crashlooping
 # with `getaddrinfo ENOTFOUND keycloak.internal`. LKE's base Corefile already

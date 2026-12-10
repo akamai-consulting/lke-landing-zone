@@ -73,6 +73,14 @@ const (
 	// netEnforceDeniedTarget is an in-cluster Service the probe policy does NOT
 	// allow. Loki's gateway is present on every landing zone and is plain HTTP, so
 	// a successful dial is unambiguous.
+	//
+	// A BLOCKED dial is only unambiguous while nothing at the TARGET end refuses
+	// it. apl-core v6.5 ships ingress NetworkPolicies on every Loki pod, which
+	// would drop this dial on their own and turn the check into a pass that never
+	// exercised the probe's egress policy. llz-cluster-foundation's
+	// networkPolicies.lokiGatewayIngress therefore admits netEnforceNamespace at
+	// the gateway, so the probe's default-deny-egress is the only thing left that
+	// can stop it. TestDeniedTargetIsAdmittedAtItsOwnIngress holds the two together.
 	netEnforceDeniedTarget = "loki-gateway.monitoring.svc.cluster.local:80"
 	// netEnforceMTLSTarget is the port the mtls check dials in plaintext.
 	//

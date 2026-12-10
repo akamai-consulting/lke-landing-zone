@@ -5,6 +5,10 @@ values change — `publish-charts.yml` pushes a chart only when its version is
 not already in the registry, and never overwrites a tag, so an unbumped change
 is silently never published.
 
+## 0.1.17
+
+ADD `loki-gateway-allow-llz-pushers` in `monitoring` (`networkPolicies.lokiGatewayIngress`). apl-core v6.5 ships its own Loki NetworkPolicies, on by default: they select every Loki pod and admit only apl-core's own `otel/platform-logs` collector at the gateway, so the OpenBao promtail sidecar's audit pushes are dropped at the gateway despite its own egress allow — the audit stream goes dark and only `llz ci assert-openbao-audit` notices. The new policy re-admits OpenBao on the gateway pod port :8080, and restates apl-core's collector so that on an apl-core < 6.5 — where this is the only policy selecting the gateway, and therefore the one that makes it default-deny — apl-core's own log pipeline is not cut. It also admits `llz ci assert-network-enforcement`'s scratch namespace, whose netpol check uses this gateway as its must-be-denied target: without that, Loki's ingress would block the dial first and the check would pass having proved nothing about egress enforcement. RENDERED CHANGE: one new NetworkPolicy. Comment-only, same release: the CoreDNS rewrite notes that apl-core 6.5 removed its per-service ServiceEntries (#3784), leaving the rewrite as the only in-cluster resolution path; the webhook-linode allow notes apl-core's flag-gated equivalent (#3473).
+
 ## 0.1.16
 
 Documentation only — the per-version history moved out of `Chart.yaml`

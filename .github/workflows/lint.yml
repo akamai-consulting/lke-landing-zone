@@ -336,9 +336,10 @@ jobs:
           set -euo pipefail
           # Retry transient upstream index-fetch blips (helm has no native --retry).
           make helm-repos   # already retries its adds/update internally
-          # Istio chart repo isn't in the shared helm-repos target — it's only
-          # needed here for Gateway/VirtualService CRD installs in dry-run.
-          $R helm repo add istio https://istio-release.storage.googleapis.com/charts --force-update
+          # Istio is NOT added as a Helm repo: the GCS index at
+          # istio-release.storage.googleapis.com/charts began answering 403 (Dec
+          # 2026), failing this job on every PR. istio/base is pulled from Istio's
+          # OCI registry in "Install CRDs" below instead — same chart, same version.
           # Kyverno: full install (not just CRDs) for the policy-admission gate below.
           $R helm repo add kyverno https://kyverno.github.io/kyverno/ --force-update
           $R helm repo update
@@ -380,7 +381,7 @@ jobs:
             | kubectl apply --server-side=true --force-conflicts -f -
 
           echo "Istio base CRDs (istio/base ${ISTIO_VERSION})..."
-          $R helm template istio-base istio/base --version "$ISTIO_VERSION" --include-crds \
+          $R helm template istio-base oci://gcr.io/istio-release/charts/base --version "$ISTIO_VERSION" --include-crds \
             | yq 'select(.kind == "CustomResourceDefinition")' \
             | kubectl apply -f -
 

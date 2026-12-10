@@ -48,8 +48,9 @@ The cutover happens **per cluster**, not all at once. The promotion path is
       To see what is actually RUNNING — the only version that matters on managed —
       use `llz ci assert-apl-deployed-version`, which reads the image tag of the
       `apl-operator` container — apl-core renders it from `otomi.version`, the
-      platform version. (Not the Deployment's chart labels — apl-core relabels them,
-      so a healthy v6.3.0 cluster reads as `0.2.0`.) To see what is
+      platform version. (Not the Deployment's chart labels — up to 6.3 apl-core
+      relabelled them so a healthy cluster read as `0.2.0`, and from 6.4 it writes
+      no version label at all.) To see what is
       published, `helm repo add apl https://linode.github.io/apl-core && helm repo update && helm search repo apl/apl --versions | head`.
       Note the `v`: apl-core's published chart version gained the prefix at 6.1.0, and a
       bare `6.x.y` still resolves but only via helm's "unable to find exact
@@ -61,7 +62,10 @@ The cutover happens **per cluster**, not all at once. The promotion path is
       ingress-nginx→Gateway API) and the in-place upgrade path. For 6.0.0 → 6.1.0
       read [the 6.1.0 upgrade note](designs/apl-core-v61-upgrade.md) — in
       particular the **apl-operator annotation that must be applied before the
-      upgrade rolls**.
+      upgrade rolls**. For 6.3 → 6.5 read [the 6.5 upgrade note](designs/apl-core-v65-upgrade.md):
+      no pre-upgrade action, but apl-core 6.5 default-denies Loki and removes
+      the in-cluster git-server once BYO-Git is configured — its lab checklist
+      says what to verify.
 - [ ] **Mirror `apl-values/` to an HTTPS-reachable Git host** (the placeholder
       is `https://github.com/<org>/apl-values.git`). apl-core's values
       schema enforces `^https?://.+` on the values-repo URL; SSH is not
@@ -123,11 +127,17 @@ hand-rolled or that doesn't fit apl-core's defaults before touching staging.
 5. **Get the Console URL and admin credentials**:
    ```bash
    kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.consoleUrl}'
-   kubectl get secret platform-admin-credentials -n keycloak \
-     -o jsonpath='{.data.username}' | base64 -d ; echo
-   kubectl get secret platform-admin-credentials -n keycloak \
-     -o jsonpath='{.data.password}' | base64 -d ; echo
+   # apl-core names the credentials Secret in the same ConfigMap — read it from
+   # there rather than hard-coding it (it is platform-admin-initial-credentials in
+   # apl-secrets on 6.5; an older runbook named a Secret that never existed on managed).
+   S=$(kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.secretName}')
+   N=$(kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.secretNamespace}')
+   kubectl get secret "$S" -n "$N" -o jsonpath='{.data.username}' | base64 -d ; echo
+   kubectl get secret "$S" -n "$N" -o jsonpath='{.data.password}' | base64 -d ; echo
    ```
+   This is the `otomi`-realm **Console** login (`platform-admin@<domain>`). It is
+   NOT the Keycloak master-realm admin LLZ itself uses (`keycloak/keycloak-initial-admin`,
+   user `otomi-admin`) — see `tools/internal/shared/keycloak/client.go`.
 
 6. **Verify the `manifest/` tree reconciles.** Apl-core's in-cluster
    Argo CD picks up the values repo (configured via `otomi.git.path: apl-values/<env>`)

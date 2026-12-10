@@ -1,16 +1,21 @@
 # Harbor admin password → OpenBao, in-cluster.
 #
 # Replaces the `secret/harbor/admin` entry in bootstrapSeeds (ci_bao_seed_all.go),
-# which read Harbor's Helm-generated `harbor-admin-password` Secret and wrote it
+# which read Harbor's `harbor-admin-password` Secret and wrote it
 # into OpenBao via `kubectl exec ... bao kv put`. This PushSecret mirrors the same
 # Secret declaratively through the write-scoped `openbao-push` ClusterSecretStore
 # (eso-pusher role/policy). apl-core's harbor-admin consumers read the OpenBao
 # path unchanged.
 #
-# updatePolicy: Replace (not IfNotExists): the Harbor Helm Secret is the source of
+# The source changed hands upstream and this file did not have to: up to apl-core
+# 6.4 Harbor's chart generated `harbor-admin-password` once and kept it (lookup);
+# from 6.5 it is an apl-core ESO ExternalSecret reading apl-secrets/otomi
+# `adminPassword`. Same Secret name, same HARBOR_ADMIN_PASSWORD key.
+#
+# updatePolicy: Replace (not IfNotExists): that in-cluster Secret is the source of
 # truth for the live admin password, so OpenBao must keep mirroring it — matching
-# the old seed's re-write-each-run behavior. Harbor's chart generates the password
-# once and keeps it (lookup), so steady-state pushes are the same value.
+# the old seed's re-write-each-run behavior. Both upstream sources hold the value
+# stable, so steady-state pushes are the same value.
 #
 # Sync-wave 5 (like harbor-registry-s3) so it lands after the harbor namespace
 # exists. ESO also watches the source Secret, so the first push fires as soon as

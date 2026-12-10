@@ -5,6 +5,10 @@ values change — `publish-charts.yml` pushes a chart only when its version is
 not already in the registry, and never overwrites a tag, so an unbumped change
 is silently never published.
 
+## 0.1.28
+
+re-pin llz-cluster-foundation 0.1.16 -> 0.1.17 (that chart's Loki-gateway ingress allow for apl-core v6.5). Pin-only change here — a pin the registry never received 404s at Argo sync time, which is why the realignment ships with the bump rather than after it.
+
 ## 0.1.27
 
 Documentation only — the per-version history moved out of `Chart.yaml`
