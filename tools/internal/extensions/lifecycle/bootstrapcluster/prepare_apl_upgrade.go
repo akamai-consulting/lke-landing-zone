@@ -20,9 +20,16 @@ package bootstrapcluster
 // version and picks the moment it rolls (ADR 0005) — LLZ never runs `helm upgrade`
 // on apl-core. That means LLZ has no upgrade hook to hang this on, and an operator
 // cannot reliably win a race against a managed rollout by hand. So it is applied
-// EAGERLY, on every bootstrap: idempotent, cheap, and harmless once 6.1.0's own
-// chart sets the same value (the annotation is then simply re-asserted, and this
-// step self-retires when the 6.0.x fleet is gone).
+// EAGERLY, on every bootstrap: idempotent and cheap. It retires when the 6.0.x
+// fleet is gone — the floor is still 6.0.0, so a 6.0 cluster may yet cross to the
+// current baseline and need it.
+//
+// NOTE apl-core 6.4.0 (#3570) DROPPED the annotation from its own chart again —
+// the merged operator template declares no deploymentAnnotations. From 6.4 on the
+// annotation this step writes is live-only state no chart declares, rather than a
+// re-assertion of the chart's own value. Whether Argo CD honours a live-only
+// sync-option (and so forces a Replace on every operator sync) is NOT verified on a
+// live cluster; if it does, gate this on the running operator being < 6.1.0.
 //
 // It is deliberately best-effort at the call site in bootstrapCluster: a cluster
 // that has no apl-operator Deployment yet (a fresh managed install still coming

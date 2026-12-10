@@ -13,20 +13,24 @@ package assertplatform
 //
 // ── READ THE IMAGE TAG. NOT THE CHART LABELS. ────────────────────────────────
 //
-// Two charts write the one apl-operator Deployment: the published `apl` chart
-// installs it labelled apl-v6.3.0 / v6.3.0, then apl-core's own charts/apl-operator
-// release REPLACES it (argocd Replace=true) and relabels from ITS Chart.yaml —
-// apl-operator-0.2.0 / 1.16.0.
+// Up to apl-core 6.3 two charts wrote the one apl-operator Deployment: the
+// published `apl` chart installed it labelled apl-vX.Y.Z / vX.Y.Z, then apl-core's
+// own charts/apl-operator release REPLACED it (argocd Replace=true) and relabelled
+// from ITS Chart.yaml — apl-operator-0.2.0 / 1.16.0 — so the labels carried the
+// platform version exactly once, in a window no check runs in, and a healthy
+// cluster read as 0.2.0 for the rest of its life.
 //
-// So the labels carry the platform version EXACTLY ONCE, in a window no check runs
-// in, and the operator chart's packaging constants for the rest of the cluster's
-// life; a healthy v6.3.0 cluster reads as 0.2.0. NEITHER MAY BE A FALLBACK — a
-// source correct only before the platform first reconciles is worse than none,
-// because it is right on a fresh cluster and wrong on every real one.
+// From 6.4.0 (apl-core #3570) the two charts render ONE template
+// (chart/apl/templates/deployment.yaml is a symlink to charts/apl-operator's), and
+// its labels helper deliberately writes NO helm.sh/chart or version label at all.
+// So there is now no version label to read, and on a cluster upgraded from <= 6.3
+// whatever stale `0.2.0` label lingers is the old chart's packaging constant.
+// Either way NO LABEL MAY BE A FALLBACK — a source that is absent or wrong on every
+// real cluster is worse than none.
 //
-// The image tag survives the swap: both charts render it from the platform version,
-// the reconciled one from `otomi.version`
-// (values/apl-operator/apl-operator.gotmpl: `tag: {{ $version }}`). apl-core also
+// The image tag is the one source that has held throughout: it is rendered from
+// the platform version, `otomi.version`
+// (values/apl-operator/apl-operator.gotmpl: `tag: {{ $v.otomi.version }}`). apl-core also
 // keeps otomi-status in ns `otomi` — the place to look if the tag stops being
 // legible.
 //
@@ -82,10 +86,10 @@ const (
 // source: selecting on identity and reading the version elsewhere is the point.
 const nameLabel = "app.kubernetes.io/name"
 
-// containerName is the operator container inside that Deployment. Both charts that
-// write it agree on the name: the published `apl` chart hardcodes `- name:
-// apl-operator`, and charts/apl-operator renders `{{ .Chart.Name }}`, which is the
-// same string there.
+// containerName is the operator container inside that Deployment. Since apl-core
+// 6.4.0 both charts render one shared template that hardcodes `- name:
+// apl-operator` (before that, the `apl` chart hardcoded it and charts/apl-operator
+// rendered `{{ .Chart.Name }}` — the same string).
 //
 // A THIRD CONSTANT RATHER THAN AN ALIAS of aplOperatorName, so an upstream rename
 // of the container alone can move independently of the Deployment's name.
