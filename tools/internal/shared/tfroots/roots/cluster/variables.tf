@@ -47,7 +47,7 @@ variable "ha_group" {
 }
 
 variable "k8s_version" {
-  description = "Enterprise LKE Kubernetes version, for example v1.31.8+lke5."
+  description = "Enterprise LKE Kubernetes version, for example v1.34.6+lke2. apl-core 6.5 supports Kubernetes 1.32-1.37 and refuses to install outside that range."
   type        = string
 }
 

@@ -13,8 +13,13 @@
 #   keycloak.{{ .Values.coreDNS.custom.matchSuffix }}`, oauth2-proxy's `wait-for-keycloak` init container
 #   busy-loops forever, otomi-api fails its OIDC handshake.
 #
+#   apl-core 6.5 note: apl-core #3784 REMOVED those per-service MESH_INTERNAL
+#   ServiceEntries (argocd, gitea, oauth2-proxy, otomi-api/console, team
+#   services). That makes this rewrite MORE load-bearing, not less: it is now
+#   the only in-cluster resolution path for these hosts, for meshed pods too.
+#
 #   apl-core 6.x note: STILL REQUIRED. The rewrite serves sidecar-less/init-container
-#   resolution of apl-core's <svc>.{{ .Values.coreDNS.custom.matchSuffix }} ServiceEntry hosts (with
+#   resolution of apl-core's <svc>.{{ .Values.coreDNS.custom.matchSuffix }} hosts (with
 #   domainSuffix = <env>.{{ .Values.coreDNS.custom.matchSuffix }}, the suffix wildcard catches them all).
 #   keycloak.{{ .Values.coreDNS.custom.matchSuffix }} MUST keep resolving: the oauth2-proxy
 #   `wait-for-keycloak` init container is sidecar-less by definition and polls

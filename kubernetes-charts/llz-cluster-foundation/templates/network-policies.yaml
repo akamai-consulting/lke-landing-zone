@@ -81,6 +81,10 @@ spec:
 # stays Available=False and convergence hangs forever. Its pod is labeled
 # `app=cert-manager-webhook-linode` (no `app.kubernetes.io/name`), so the
 # core-webhook policy above does NOT cover it — it needs its own ingress allow.
+# apl-core >= 6.4 ships an equivalent (cert-manager-webhook-linode-platform-policy,
+# apl-core #3473), but only behind apps.cert-manager.networkPolicies.enabled,
+# which defaults to false and LLZ does not set — so this one stays. NPs are
+# additive: if that flag is ever turned on, the two coexist harmlessly.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

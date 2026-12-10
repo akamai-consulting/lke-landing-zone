@@ -1226,7 +1226,7 @@ autoscaler_enabled = false
 # Managed App Platform: true → Linode installs+manages apl-core + provisions the
 # akamai-apl.net domain (bootstrap-cluster skips its own apl-core install). ADR 0005.
 apl_enabled = false
---- terraform-iac-bootstrap/cluster/variables.tf  sha256=897df3df6f1de2e6054f3da606fafd07e50459c6de5b88d31a4de85273acb7c5  bytes=8342
+--- terraform-iac-bootstrap/cluster/variables.tf  sha256=fb108ab85312c14e9ec0803ed94de2118ab6e162b9240b799071b9cdf61dff37  bytes=8428
 --- terraform-iac-bootstrap/cluster/versions.tf  sha256=c22ba08367e37dfccb58d8daa60ef59687071f9cb9f564d512e4469a818b184f  bytes=152
 --- terraform-iac-bootstrap/databases/backend.tf  sha256=05b5bc85fcc4dbf59e7040db9e5b0ecd68673d4da0295b5315702e41894da6a6  bytes=1820
 --- terraform-iac-bootstrap/databases/encryption.tf  sha256=9d1102e1e7be771140534a8cac12fb8b215cf7b27eed93a91cdaadce72f8e5d8  bytes=4243

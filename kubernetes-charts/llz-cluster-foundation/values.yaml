@@ -322,9 +322,10 @@ networkPolicies:
         podLabels: {}
 
 # ─────────────────────────────────────────────────────────────────────────────
-# CoreDNS *.internal rewrite. apl-core publishes Istio ServiceEntries for
-# *.internal hostnames (harbor.internal, keycloak.internal, …) but ServiceEntries
-# register hostnames only in the MESH — they create no CoreDNS records. Non-meshed
+# CoreDNS *.internal rewrite. apl-core up to 6.4 published Istio ServiceEntries for
+# *.internal hostnames (harbor.internal, keycloak.internal, …) — 6.5 removed them
+# (#3784), leaving this rewrite the only in-cluster resolution path — but
+# ServiceEntries register hostnames only in the MESH — they create no CoreDNS records. Non-meshed
 # pods (apl-keycloak-operator, oauth2-proxy with sidecar.istio.io/inject=false,
 # init containers) fall through to cluster CoreDNS and get NXDOMAIN, crashlooping
 # with `getaddrinfo ENOTFOUND keycloak.internal`. LKE's base Corefile already
