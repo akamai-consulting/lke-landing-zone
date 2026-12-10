@@ -15,7 +15,7 @@ type: application
 # oci://ghcr.io/<org>/charts/llz-cluster-foundation by .github/workflows/publish-charts.yml.
 # Per-version history lives in CHANGELOG.md beside this file, not here: a
 # changelog inside Chart.yaml only grows, and nothing renders or checks it.
-version: 0.1.16
+version: 0.1.17
 # appVersion tracks the alpine/k8s kubectl image tag default in values.yaml
 # (used by the CoreDNS-restart and StorageClass-patcher Jobs).
 appVersion: "1.32.4"

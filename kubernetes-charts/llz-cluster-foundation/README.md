@@ -91,6 +91,7 @@ In this repo it is consumed by an Argo CD Application at an early sync wave
 | `networkPolicies.grafanaNamespace` | `grafana` | Allowed ingress source into `llz-observability`. |
 | `networkPolicies.harborMetrics` | see values.yaml | Allows the `monitoring` namespace to scrape Harbor metrics. |
 | `networkPolicies.otelMetrics` | see values.yaml | Allows the `monitoring` namespace to scrape the OTel Collector. |
+| `networkPolicies.lokiGatewayIngress` | OpenBao + apl-core `otel.platform-logs` → `:8080` | Admits LLZ's Loki pushers at apl-core's Loki gateway, which apl-core ≥6.5 default-denies. |
 | `coreDNS.custom.enabled` | `true` | Toggle the `coredns-custom` ConfigMap. |
 | `coreDNS.custom.matchSuffix` | `internal` | Domain suffix the rewrite matches. |
 | `coreDNS.custom.gatewayTarget` | `platform-istio.istio-system.svc.cluster.local.` | Rewrite target (platform Istio gateway Service FQDN). |
