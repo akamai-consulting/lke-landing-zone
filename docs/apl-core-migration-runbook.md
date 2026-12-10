@@ -124,11 +124,17 @@ hand-rolled or that doesn't fit apl-core's defaults before touching staging.
 5. **Get the Console URL and admin credentials**:
    ```bash
    kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.consoleUrl}'
-   kubectl get secret platform-admin-credentials -n keycloak \
-     -o jsonpath='{.data.username}' | base64 -d ; echo
-   kubectl get secret platform-admin-credentials -n keycloak \
-     -o jsonpath='{.data.password}' | base64 -d ; echo
+   # apl-core names the credentials Secret in the same ConfigMap — read it from
+   # there rather than hard-coding it (it is platform-admin-initial-credentials in
+   # apl-secrets on 6.5; an older runbook named a Secret that never existed on managed).
+   S=$(kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.secretName}')
+   N=$(kubectl get configmap welcome -n apl-operator -o jsonpath='{.data.secretNamespace}')
+   kubectl get secret "$S" -n "$N" -o jsonpath='{.data.username}' | base64 -d ; echo
+   kubectl get secret "$S" -n "$N" -o jsonpath='{.data.password}' | base64 -d ; echo
    ```
+   This is the `otomi`-realm **Console** login (`platform-admin@<domain>`). It is
+   NOT the Keycloak master-realm admin LLZ itself uses (`keycloak/keycloak-initial-admin`,
+   user `otomi-admin`) — see `tools/internal/shared/keycloak/client.go`.
 
 6. **Verify the `manifest/` tree reconciles.** Apl-core's in-cluster
    Argo CD picks up the values repo (configured via `otomi.git.path: apl-values/<env>`)
