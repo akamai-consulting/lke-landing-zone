@@ -1230,7 +1230,33 @@ func aplMigrationSource(cur aplGitConfig, githubURL, dstBranch string) (srcAuthe
 // reachable from a pod: the git-server Service DNS name. Confirmed by the e2e —
 // the migration Job's clone works against exactly this URL, and apl-git-config's
 // repoUrl holds it verbatim on a fresh managed cluster.
-const aplGiteaInClusterURL = "http://git-server.git-server.svc.cluster.local/otomi/values.git"
+//
+// IT DOES NOT OUTLIVE THE MIGRATION ON apl-core >= 6.5. apl-core #3718 derives
+// git-server.enabled=false whenever otomi.git.repoUrl is not this in-cluster URL,
+// and values-change 75 (deactivateGitServer) writes that into any cluster that
+// upgrades across it. LLZ's migration repoints repoUrl to GitHub, so on a cluster
+// that later rolls to 6.5 the Service — and the abandoned tree behind it — is
+// GONE, and the re-seed below has no source. aplGitServerGone detects that so the
+// Job fails at once, naming the cause, instead of spending its whole budget
+// dialling a Service that will never come back.
+const (
+	aplGiteaInClusterURL = "http://git-server.git-server.svc.cluster.local/otomi/values.git"
+	aplGitServerNS       = "git-server"
+	aplGitServerSvc      = "git-server"
+)
+
+// aplGitServerGone reports whether apl-core's in-cluster git-server Service is
+// DEFINITELY absent. Only an explicit NotFound counts: any other kubectl failure
+// (an apiserver blip, RBAC) is not evidence, and answering "gone" on it would
+// discard a source that may be perfectly reachable — so it answers false and the
+// Job keeps its existing retry-then-fail behaviour. Pure over the kubectl seam.
+func aplGitServerGone(d bootstrapDeps) bool {
+	out, ok := d.kubectl("-n", aplGitServerNS, "get", "service", aplGitServerSvc, "-o", "name")
+	if ok {
+		return false
+	}
+	return strings.Contains(out, "NotFound") || strings.Contains(out, "not found")
+}
 
 // giteaSourceFromCloneCmd recovers a usable Gitea source from the gitCloneCmd
 // field, which after migration is the only place apl-core's Gitea PASSWORD still
@@ -1266,6 +1292,15 @@ func migrateAplValuesToGitHub(d bootstrapDeps, cur aplGitConfig, githubURL, bran
 	srcAuth, srcBranch, skipIfDstExists, err := aplMigrationSource(cur, githubURL, branch)
 	if err != nil {
 		return err
+	}
+	if skipIfDstExists && srcAuth != "" && aplGitServerGone(d) {
+		fmt.Fprintf(os.Stderr, "::warning::apl-core is already pointed at %s branch %s, and its in-cluster "+
+			"git-server (%s/%s) no longer exists — apl-core >= 6.5 removes it once an external values repo is "+
+			"configured (apl-core #3718). If %s is intact this is harmless. If it is MISSING there is nothing "+
+			"left in the cluster to rebuild it from: restore it from GitHub history instead "+
+			"(e.g. `git push origin <last-good-sha>:refs/heads/%s`).\n",
+			githubURL, branch, aplGitServerNS, aplGitServerSvc, branch, branch)
+		srcAuth = ""
 	}
 	if skipIfDstExists {
 		fmt.Fprintf(os.Stderr, "apl-core is already pointed at %s branch %s — the Job will verify that branch "+
@@ -1427,7 +1462,7 @@ spec:
             fi
             echo "::warning::$DST_BRANCH is MISSING while apl-core is pointed at it (half-migrated) — rebuilding it from apl-core in-cluster values repo."
             if [ -z "$SRC_URL" ]; then
-              echo "cannot rebuild $DST_BRANCH: apl-core is pointed at it, the branch is gone, and apl-git-config carried no gitCloneCmd to recover the Gitea credentials from. Recreate the branch from apl-core values tree, or reset apl-git-config back to the in-cluster repo and re-run." >&2
+              echo "cannot rebuild $DST_BRANCH: apl-core is pointed at it, the branch is gone, and there is no in-cluster source to rebuild it from — either apl-git-config carried no gitCloneCmd to recover the Gitea credentials from, or apl-core >= 6.5 has already removed its git-server (the bootstrap log above says which). Restore the branch from GitHub history (git push origin <last-good-sha>:refs/heads/$DST_BRANCH)." >&2
               exit 1
             fi
           fi
