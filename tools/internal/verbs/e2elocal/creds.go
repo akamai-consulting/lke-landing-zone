@@ -15,8 +15,8 @@ package e2elocal
 // THE LIST IS envreq's. Which credentials exist, which are secret and which are
 // required come from envreq.E2ERequirements — the table `llz doctor` and `llz
 // tokens` read — so a credential added to the GitHub setup cannot be missed
-// here. This file adds only what a laptop run alone knows: the lane, and how to
-// get each one. The values come from the same .llz/secrets.env and
+// here. This file adds only what a laptop run alone knows: the lane, and what a
+// local run adds to credguide's how-to-get-it advice. The values come from the same .llz/secrets.env and
 // .llz/vars.env `llz tokens` writes, so nothing is copied into a second file.
 
 import (
@@ -25,6 +25,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
 )
 
@@ -94,22 +95,35 @@ var notLocal = map[string]string{
 	"HARBOR_URL":        "resolved during the run by `llz ci resolve-harbor-url`",
 }
 
-// fixes is how to get each credential, for a laptop run. Required ones must
-// have an entry (a test pins it): a gap reported with no next step is the
-// fix-one-rerun-find-the-next loop this file exists to break.
-var fixes = map[string][]string{
+// fixFor is how to get name, for a laptop run: credguide's link and permission
+// advice — the same text `llz tokens` and the secrets wizard print, so there is
+// no local copy to drift — followed by what only a local run needs to know.
+// Required credentials must have at least one line (a test pins it): a gap
+// reported with no next step is the fix-one-rerun-find-the-next loop this file
+// exists to break.
+func fixFor(name string) []string {
+	var out []string
+	if g, ok := credguide.For(name); ok {
+		out = append(out, "Create it at "+g.URL)
+		if g.Note != "" {
+			out = append(out, g.Note)
+		}
+	}
+	return append(out, localFix[name]...)
+}
+
+// localFix is what a laptop run adds to credguide's advice.
+var localFix = map[string][]string{
 	"LINODE_API_TOKEN": {
-		"Create one at https://cloud.linode.com/profile/tokens with Read/Write on: Kubernetes, Linodes, VPCs, Firewalls, NodeBalancers, Volumes, Object Storage (add Databases and Domains if you use them).",
+		"The e2e teardown also deletes NodeBalancers, Volumes and (with --destroy-data) databases, so grant those Read/Write too.",
 		"Give it any label EXCEPT llz-<env>-broad-pat: the in-cluster rotator revokes older tokens with that label, which would kill your run's own credential mid-teardown.",
 	},
 	"TF_STATE_BUCKET": {
-		"Reuse the e2e instance's bucket name (repo variable TF_STATE_BUCKET on the instance repo), or create one: Cloud Manager -> Object Storage -> Create Bucket.",
+		"Reuse the e2e instance's bucket name (repo variable TF_STATE_BUCKET on the instance repo), or create one.",
 		"Keys are cluster/<env>/, object-storage/<env>/ and databases/<env>/terraform.tfstate. The default --env is e2e-local so a run cannot share state with the GitHub e2e's; keep it different from any env a GitHub run uses in this bucket.",
 	},
-	"TF_STATE_ENDPOINT": {"https://<obj-cluster>.linodeobjects.com, e.g. https://us-ord-1.linodeobjects.com (the cluster the bucket lives in)."},
-	"TF_STATE_ACCESS_KEY": {
-		"Cloud Manager -> Object Storage -> Access Keys -> Create Access Key, Limited Access, Read/Write on the state bucket only. Paste the access key here.",
-	},
+	"TF_STATE_ENDPOINT":   {"https://<obj-cluster>.linodeobjects.com, e.g. https://us-ord-1.linodeobjects.com (the cluster the bucket lives in)."},
+	"TF_STATE_ACCESS_KEY": {"Limited Access, Read/Write on the state bucket only."},
 	"TF_STATE_SECRET_KEY": {"Shown once when the access key is created; create a new key if it was not saved."},
 	"TF_STATE_ENCRYPTION_PASSPHRASE": {
 		"For a fresh state prefix, generate one: openssl rand -base64 32",
@@ -120,19 +134,10 @@ var fixes = map[string][]string{
 		"It needs an Environment named infra-<env> (Settings -> Environments) — OpenBao's seal key and recovery keys are written there.",
 		"Everything in it is overwritten on every run.",
 	},
-	"E2E_DISPATCH_TOKEN": {
-		"The GitHub e2e's token (classic, repo + workflow) works as is. A local run only force-pushes, so a fine-grained PAT at https://github.com/settings/personal-access-tokens/new scoped to E2E_INSTANCE_REPO with Contents and Workflows: Read and write is enough (the instance carries .github/workflows).",
-	},
-	"APL_VALUES_REPO_TOKEN": {
-		"Fine-grained PAT at https://github.com/settings/personal-access-tokens/new scoped to E2E_INSTANCE_REPO with Contents: Read and write. Authorize it for SSO if the org enforces SSO.",
-	},
-	"OPENBAO_SECRETS_WRITE_TOKEN": {
-		"Fine-grained PAT scoped to E2E_INSTANCE_REPO with Actions, Environments and Secrets: Read and write.",
-		"Its owner must be an admin of the infra-<env> environment.",
-	},
-	"LINODE_DNS_TOKEN": {"Only needed if the e2e env uses DNS-01 certificates; without it a placeholder is used and DNS-backed certs do not issue."},
-	"GHCR_READ_TOKEN":  {"Leave unset: the first-party charts and images are public. Needed only for a private fork's packages."},
-	"GHCR_USERNAME":    {"Owner of GHCR_READ_TOKEN; only with it."},
+	"APL_VALUES_REPO_TOKEN": {"Authorize it for SSO if the org enforces SSO."},
+	"LINODE_DNS_TOKEN":      {"Only needed if the e2e env uses DNS-01 certificates; without it a placeholder is used and DNS-backed certs do not issue."},
+	"GHCR_READ_TOKEN":       {"Leave unset: the first-party charts and images are public. Needed only for a private fork's packages."},
+	"GHCR_USERNAME":         {"Owner of GHCR_READ_TOKEN; only with it."},
 }
 
 // Creds is every credential a local run reads, infra lane first, each in
@@ -144,7 +149,7 @@ func Creds() []Cred {
 		if !ok {
 			continue
 		}
-		c := Cred{Requirement: r, Lane: l, Fix: fixes[r.Name]}
+		c := Cred{Requirement: r, Lane: l, Fix: fixFor(r.Name)}
 		if l == LaneInfra {
 			infra = append(infra, c)
 		} else {

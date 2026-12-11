@@ -148,7 +148,7 @@ func probeTokens(c Config, get func(string) string, probe ProbeFunc, problems []
 		case tv.Status == tokenprobe.VInvalid:
 			problems = append(problems, Problem{
 				What: fmt.Sprintf("%s is set but does not work: %s", r.Name, tv.Detail),
-				Fix:  append([]string{"Replace it, then re-run."}, fixes[r.Name]...),
+				Fix:  append([]string{"Replace it, then re-run."}, fixFor(r.Name)...),
 			})
 		case tv.Status == tokenprobe.VWarn:
 			warnings = append(warnings, r.Name+": "+tv.Detail)
@@ -164,7 +164,7 @@ func probeTokens(c Config, get func(string) string, probe ProbeFunc, problems []
 			}
 			fix := []string{tokenprobe.CapabilityHint(r.Name, cr.Op)}
 			if fix[0] == "" {
-				fix = fixes[r.Name]
+				fix = fixFor(r.Name)
 			}
 			problems = append(problems, Problem{What: what, Fix: fix})
 		}

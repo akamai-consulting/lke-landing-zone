@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
 )
 
@@ -127,15 +128,31 @@ func TestEveryEnvreqRequirementIsPlacedLocally(t *testing.T) {
 		if in == out {
 			t.Errorf("%s: must be in exactly one of laneOf and notLocal (in=%v, out=%v)", r.Name, in, out)
 		}
-		if in && r.Required && len(fixes[r.Name]) == 0 {
+		if in && r.Required && len(fixFor(r.Name)) == 0 {
 			t.Errorf("%s: required, but the preflight has no next step to print for it", r.Name)
 		}
 	}
-	for _, m := range []map[string]bool{keys(laneOf), keys(notLocal), keys(fixes)} {
+	for _, m := range []map[string]bool{keys(laneOf), keys(notLocal), keys(localFix)} {
 		for name := range m {
 			if !known[name] {
 				t.Errorf("%s: not an envreq requirement (renamed or removed?)", name)
 			}
+		}
+	}
+}
+
+// The token advice is credguide's, word for word — the same text `llz tokens`
+// prints — not a local restatement of it. OPENBAO_SECRETS_WRITE_TOKEN is the
+// credential whose advice has drifted three times; it is the one checked.
+func TestTokenAdviceIsCredguides(t *testing.T) {
+	for _, name := range []string{"OPENBAO_SECRETS_WRITE_TOKEN", "E2E_DISPATCH_TOKEN", "LINODE_API_TOKEN"} {
+		g, ok := credguide.For(name)
+		if !ok || g.Note == "" {
+			t.Fatalf("%s: credguide has no note — nothing to compare", name)
+		}
+		fix := strings.Join(fixFor(name), "\n")
+		if !strings.Contains(fix, g.URL) || !strings.Contains(fix, g.Note) {
+			t.Errorf("%s: fix does not carry credguide's link and note:\n%s", name, fix)
 		}
 	}
 }
