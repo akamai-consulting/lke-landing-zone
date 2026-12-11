@@ -91,7 +91,7 @@ type RunView interface {
 // Config is everything the plan depends on.
 type Config struct {
 	Lane Lane
-	// Env is the deployment name (`llz env add <env>`), default "e2e".
+	// Env is the deployment name (`llz env add <env>`), default defaultEnv.
 	Env string
 	// Region is the Linode region, default us-ord.
 	Region string
@@ -115,9 +115,12 @@ type Config struct {
 	AllowAPLChartMajorDrift string
 }
 
+// defaultEnv is deliberately not the GitHub e2e's "e2e" — see the --env flag.
+const defaultEnv = "e2e-local"
+
 func (c Config) withDefaults() Config {
 	if c.Env == "" {
-		c.Env = "e2e"
+		c.Env = defaultEnv
 	}
 	if c.Region == "" {
 		c.Region = "us-ord"

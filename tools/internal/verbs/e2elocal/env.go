@@ -71,7 +71,7 @@ func (l Layout) Prepare() error {
 }
 
 // BaseEnv builds the step environment. ambient is the process environment;
-// get reads a credential (environment first, then the credential file). llz
+// get reads a credential (environment first, then .llz/secrets.env and vars.env). llz
 // is this binary, whose directory goes first on PATH so a verb that shells
 // out to `llz` runs this build too.
 func BaseEnv(c Config, l Layout, ambient []string, get func(string) string, llz string) (map[string]string, error) {
@@ -83,13 +83,13 @@ func BaseEnv(c Config, l Layout, ambient []string, get func(string) string, llz 
 		}
 	}
 	// Every credential under its pipeline name, whether it came from the
-	// environment or the file.
+	// environment or the .llz files.
 	for _, cr := range Creds() {
 		if v := get(cr.Name); v != "" {
 			env[cr.Name] = v
 		}
 	}
-	for _, k := range []string{"TF_STATE_ENCRYPTION_KEY_NAME", "GHCR_USERNAME", "ORPHAN_THRESHOLD"} {
+	for _, k := range []string{"TF_STATE_ENCRYPTION_KEY_NAME", "ORPHAN_THRESHOLD"} {
 		if v := get(k); v != "" {
 			env[k] = v
 		}

@@ -2,12 +2,11 @@ package e2elocal
 
 // envfile.go — read the two KEY=VALUE formats this driver consumes.
 //
-// ONE PARSER, TWO SOURCES, because they are the same format:
+// It reads the GITHUB_ENV / GITHUB_OUTPUT files every step writes into. (The
+// operator's credentials are .llz/secrets.env and vars.env, read by envreq like
+// every other command that reads them.)
 //
-//   - the operator's credential file (.llz/e2e-local.env), and
-//   - the GITHUB_ENV / GITHUB_OUTPUT files every step writes into.
-//
-// The second is the reason this exists at all. On a runner, steps hand values to
+// Those step files are the reason this exists at all. On a runner, steps hand values to
 // later steps by appending to those files, and ghaout.Append is a NO-OP when the
 // variable is unset — so a laptop run that does not provide the files loses every
 // handoff silently (cluster_id, OPENBAO_ROOT_TOKEN, HARBOR_URL, LKE_CLUSTER_ID,

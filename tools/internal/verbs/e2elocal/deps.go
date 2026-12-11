@@ -12,6 +12,10 @@ import (
 	"os"
 	"os/exec"
 	"time"
+
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/tokenprobe"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/doctor"
 )
 
 // OSExec runs an Invocation as real processes. Output streams to the
@@ -78,4 +82,14 @@ func NetHTTP(ctx context.Context, method, url string, headers map[string]string)
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	return resp.StatusCode, body, err
+}
+
+// DoctorProbe is ProbeFunc as `llz doctor` answers it. No GitHub live state is
+// passed: a local run reads only local values, so a credential absent here is
+// absent, not "set on GitHub".
+func DoctorProbe(reqs []envreq.Requirement, secrets, vars map[string]string, cc tokenprobe.CapContext) (map[string]tokenprobe.TokenValidity, map[string][]tokenprobe.CapabilityResult) {
+	none := envreq.NewLiveState(nil, nil, nil, nil)
+	validity, _ := doctor.ProbeTokenValidities(reqs, secrets, vars, none, vars["GHCR_USERNAME"])
+	caps, _ := doctor.ProbeTokenCapabilities(reqs, secrets, vars, none, cc)
+	return validity, caps
 }

@@ -11,13 +11,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
 )
 
 // Options are the command's flags.
 type Options struct {
 	Config
-	// CredFile is the operator's credential file.
-	CredFile string
 	// RunDir overrides the run directory (default <template>/.llz/e2e-local/<env>).
 	RunDir string
 	// Yes authorises creating cloud resources; without it the run stops after
@@ -62,15 +62,17 @@ func (o Options) runDir() string {
 // Run executes one invocation of `llz ci e2e-local`.
 func Run(ctx context.Context, o Options, e Env) error {
 	o.Config = o.Config.withDefaults()
-	fileCreds, err := ReadEnvFile(o.CredFile)
-	if err != nil {
-		return err
-	}
+	// The same files `llz tokens` writes and `llz doctor` reads; the
+	// environment wins, so one value can be overridden without editing them.
+	secrets, vars := envreq.LoadEnvFilesIn(o.TemplateRoot)
 	get := func(k string) string {
 		if v := e.Getenv(k); v != "" {
 			return v
 		}
-		return fileCreds[k]
+		if v := secrets[k]; v != "" {
+			return v
+		}
+		return vars[k]
 	}
 	if o.InstanceRepo == "" {
 		o.InstanceRepo = get("E2E_INSTANCE_REPO")
@@ -90,7 +92,7 @@ func Run(ctx context.Context, o Options, e Env) error {
 	for _, w := range pre.Warnings {
 		fmt.Fprintf(e.Out, "warning: %s\n", w)
 	}
-	Report(e.Out, o.Lane, o.CredFile, pre.Tools, pre.Missing, pre.Optional, pre.Problems)
+	Report(e.Out, o.Lane, filepath.Join(o.TemplateRoot, ".llz"), pre.Tools, pre.Missing, pre.Optional, pre.Problems)
 	if !pre.OK() {
 		return errors.New("preflight failed: fix the items above (nothing was created)")
 	}

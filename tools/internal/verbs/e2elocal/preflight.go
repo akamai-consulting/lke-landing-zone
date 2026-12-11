@@ -25,17 +25,25 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/tfenc"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/tokenprobe"
 )
 
 // HTTPFunc performs a GET (or HEAD when head is set) and returns the status
 // and body. Errors are transport errors only; a 404 is a status, not an error.
 type HTTPFunc func(ctx context.Context, method, url string, headers map[string]string) (status int, body []byte, err error)
 
+// ProbeFunc asks whether each credential that has a value WORKS — authenticates,
+// and holds the grants the run uses. secrets and vars are split as envreq splits
+// them. The real one is llz doctor's (DoctorProbe); tests pass a fake.
+type ProbeFunc func(reqs []envreq.Requirement, secrets, vars map[string]string, cc tokenprobe.CapContext) (map[string]tokenprobe.TokenValidity, map[string][]tokenprobe.CapabilityResult)
+
 // PreflightDeps are the seams Preflight reads the world through.
 type PreflightDeps struct {
 	LookPath func(string) (string, error)
 	HTTP     HTTPFunc
+	Probe    ProbeFunc
 }
 
 // PreflightResult is everything that is wrong, all at once.
@@ -77,6 +85,7 @@ func Preflight(ctx context.Context, c Config, get func(string) string, branch st
 			Fix:  []string{"Use the repo slug, not a URL and without .git, e.g. akamai-consulting/lke-landing-zone-example."},
 		})
 	}
+	res.Problems, res.Warnings = probeTokens(c, get, d.Probe, res.Problems, res.Warnings)
 	if dirty {
 		res.Warnings = append(res.Warnings,
 			"the working tree has uncommitted changes; the run tests commit "+short(c.SHA)+" exactly as pushed, not your edits")
@@ -100,6 +109,66 @@ func Preflight(ctx context.Context, c Config, get func(string) string, branch st
 		}
 	}
 	return res
+}
+
+// probeTokens runs llz doctor's validity and scope probes over the lane's
+// credentials. PRESENCE IS NOT ENOUGH: a set-but-expired or under-scoped token
+// otherwise passes this preflight and is caught only by the plan's own
+// `llz ci validate-tokens` — after copier has run and, on the platform lane,
+// after the instance repo has been force-pushed. Here it costs seconds.
+//
+// What doctor and CI would refuse, this refuses: an invalid token, and a
+// REQUIRED one denied a grant. Expiry warnings and an optional token's denial
+// are warnings, as in doctor.
+func probeTokens(c Config, get func(string) string, probe ProbeFunc, problems []Problem, warnings []string) ([]Problem, []string) {
+	reqs := Requirements(c.Lane)
+	secrets, vars := map[string]string{}, map[string]string{}
+	required := map[string]bool{}
+	for _, r := range reqs {
+		required[r.Name] = r.Required
+		v := get(r.Name)
+		if v == "" {
+			continue
+		}
+		if r.Secret {
+			secrets[r.Name] = v
+		} else {
+			vars[r.Name] = v
+		}
+	}
+	cc := tokenprobe.CapContext{Region: c.Env}
+	if c.Lane == LanePlatform {
+		cc.Repo = c.InstanceRepo
+	}
+	validity, caps := probe(reqs, secrets, vars, cc)
+	for _, r := range reqs {
+		switch tv, ok := validity[r.Name]; {
+		case !ok:
+		case tv.Status == tokenprobe.VInvalid:
+			problems = append(problems, Problem{
+				What: fmt.Sprintf("%s is set but does not work: %s", r.Name, tv.Detail),
+				Fix:  append([]string{"Replace it, then re-run."}, fixes[r.Name]...),
+			})
+		case tv.Status == tokenprobe.VWarn:
+			warnings = append(warnings, r.Name+": "+tv.Detail)
+		}
+		for _, cr := range caps[r.Name] {
+			if cr.Status != tokenprobe.CapDenied {
+				continue
+			}
+			what := fmt.Sprintf("%s cannot %s: %s", r.Name, cr.Op, cr.Detail)
+			if !required[r.Name] {
+				warnings = append(warnings, what)
+				continue
+			}
+			fix := []string{tokenprobe.CapabilityHint(r.Name, cr.Op)}
+			if fix[0] == "" {
+				fix = fixes[r.Name]
+			}
+			problems = append(problems, Problem{What: what, Fix: fix})
+		}
+	}
+	return problems, warnings
 }
 
 func commitOnGitHub(ctx context.Context, h HTTPFunc, org, sha string) (bool, error) {

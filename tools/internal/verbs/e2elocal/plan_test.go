@@ -109,29 +109,41 @@ func TestDestroyDataIsOptIn(t *testing.T) {
 	}
 }
 
-// Every name this table shares with envreq — the GitHub setup's source of truth —
-// must agree on secrecy, so an operator copying values across is not told one is
-// public when the pipeline treats it as secret.
-func TestCredsAgreeWithEnvreq(t *testing.T) {
-	gh := map[string]envreq.Requirement{}
-	for _, r := range envreq.E2ERequirements(true) {
-		gh[r.Name] = r
+// Every envreq requirement is either read by a local run (laneOf) or named as
+// not read, with a reason (notLocal) — never neither, never both — and nothing
+// here names a requirement envreq does not have. A credential added to the
+// GitHub setup therefore fails this test until someone decides what a laptop
+// run does with it, instead of going unchecked by the preflight.
+func TestEveryEnvreqRequirementIsPlacedLocally(t *testing.T) {
+	reqs := envreq.E2ERequirements(true)
+	if len(reqs) < 10 {
+		t.Fatalf("envreq lists %d requirements — this test would be vacuous", len(reqs))
 	}
-	shared := 0
-	for _, c := range Creds() {
-		r, ok := gh[c.Name]
-		if !ok {
-			continue
+	known := map[string]bool{}
+	for _, r := range reqs {
+		known[r.Name] = true
+		_, in := laneOf[r.Name]
+		_, out := notLocal[r.Name]
+		if in == out {
+			t.Errorf("%s: must be in exactly one of laneOf and notLocal (in=%v, out=%v)", r.Name, in, out)
 		}
-		shared++
-		if r.Secret != c.Secret {
-			t.Errorf("%s: secret=%v here, %v in envreq", c.Name, c.Secret, r.Secret)
-		}
-		if r.Required && c.Optional {
-			t.Errorf("%s: envreq requires it, this table calls it optional", c.Name)
+		if in && r.Required && len(fixes[r.Name]) == 0 {
+			t.Errorf("%s: required, but the preflight has no next step to print for it", r.Name)
 		}
 	}
-	if shared < 10 {
-		t.Fatalf("only %d names shared with envreq — the tables have drifted apart", shared)
+	for _, m := range []map[string]bool{keys(laneOf), keys(notLocal), keys(fixes)} {
+		for name := range m {
+			if !known[name] {
+				t.Errorf("%s: not an envreq requirement (renamed or removed?)", name)
+			}
+		}
 	}
+}
+
+func keys[V any](m map[string]V) map[string]bool {
+	out := map[string]bool{}
+	for k := range m {
+		out[k] = true
+	}
+	return out
 }

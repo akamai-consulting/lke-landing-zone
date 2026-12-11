@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 
@@ -29,8 +28,10 @@ func Cmd() *cobra.Command {
 			"re-plan is a no-op, and destroy — and with --lane platform, bootstrap OpenBao/APL,\n" +
 			"converge and run the assert suite in between.\n\n" +
 			"It checks EVERY credential, tool and precondition first, and if anything is\n" +
-			"missing prints each gap with its next step and creates nothing. Credentials are\n" +
-			"read from the environment, then from --cred-file (.llz/e2e-local.env, gitignored).\n\n" +
+			"missing prints each gap with its next step and creates nothing. Tokens are probed\n" +
+			"the way `llz doctor` probes them, so a dead or under-scoped one stops the run too.\n" +
+			"Credentials are read from the environment, then from the template checkout's\n" +
+			".llz/secrets.env and .llz/vars.env — the files `llz tokens` writes.\n\n" +
 			"Without --yes it stops after the preflight and prints the plan. Once anything is\n" +
 			"created, teardown runs even if a step fails or you press Ctrl-C once; press it\n" +
 			"twice to abort, then run --teardown-only.",
@@ -53,9 +54,6 @@ func Cmd() *cobra.Command {
 			o.Branch, _ = gitOut("-C", root, "rev-parse", "--abbrev-ref", "HEAD")
 			status, _ := gitOut("-C", root, "status", "--porcelain", "--untracked-files=no")
 			o.Dirty = status != ""
-			if o.CredFile == "" {
-				o.CredFile = filepath.Join(root, ".llz", "e2e-local.env")
-			}
 			self, err := os.Executable()
 			if err != nil {
 				return err
@@ -63,7 +61,7 @@ func Cmd() *cobra.Command {
 			ctx, teardownCtx := interruptContexts(cmd.Context(), cmd.ErrOrStderr())
 			return Run(ctx, o, Env{
 				Out: cmd.OutOrStdout(), Ambient: os.Environ(), Getenv: os.Getenv, LLZ: self,
-				Preflight:   PreflightDeps{LookPath: exec.LookPath, HTTP: NetHTTP},
+				Preflight:   PreflightDeps{LookPath: exec.LookPath, HTTP: NetHTTP, Probe: DoctorProbe},
 				Exec:        OSExec,
 				TeardownCtx: teardownCtx,
 			})
@@ -71,12 +69,14 @@ func Cmd() *cobra.Command {
 	}
 	f := c.Flags()
 	f.StringVar(&lane, "lane", string(LaneInfra), "infra (substrate only) or platform (adds the OpenBao/APL bootstrap and assert suite)")
-	f.StringVar(&o.Env, "env", "e2e", "deployment name; also the state-key prefix and resource label")
+	// NOT "e2e": that is the GitHub e2e's env, and both read the same state bucket
+	// from .llz/vars.env. Sharing the name would share state keys, so a local
+	// teardown could destroy the warm GitHub cluster (release-e2e-warm.yml).
+	f.StringVar(&o.Env, "env", defaultEnv, "deployment name; also the state-key prefix and resource label")
 	f.StringVar(&o.Region, "region", "us-ord", "Linode region")
 	f.StringVar(&o.ObjCluster, "obj-cluster", "us-ord-1", "Object Storage cluster")
 	f.StringVar(&o.K8sVersion, "k8s-version", "", "LKE version (default: the compiled default)")
 	f.StringVar(&sha, "sha", "HEAD", "template commit to test; must be pushed to github.com")
-	f.StringVar(&o.CredFile, "cred-file", "", "credential file (default <template>/.llz/e2e-local.env)")
 	f.StringVar(&o.RunDir, "run-dir", "", "run directory (default <template>/.llz/e2e-local/<env>)")
 	f.BoolVar(&o.CheckOnly, "check", false, "run the preflight only")
 	f.BoolVar(&o.Keep, "keep", false, "skip teardown and leave the resources running (billing) for debugging")

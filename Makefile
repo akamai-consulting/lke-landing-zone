@@ -1310,9 +1310,11 @@ ci-local: lint coverage test-race chart-pin-guard upgrade-test gitleaks
 #   make ci-local-e2e LANE=platform YES=1  adds the OpenBao/APL bootstrap + assert suite
 #   make ci-local-e2e ARGS=--teardown-only YES=1   finish a kept or failed run's teardown
 #
-# FIRST, EVERY CREDENTIAL IS CHECKED. Anything missing is listed with what it is
-# and how to create it, and nothing is created. Credentials come from the
-# environment or .llz/e2e-local.env (gitignored).
+# FIRST, EVERY CREDENTIAL IS CHECKED — present, and probed the way `llz doctor`
+# probes it, so a dead or under-scoped token stops the run too. Anything wrong is
+# listed with how to fix it, and nothing is created. Credentials come from the
+# environment, then .llz/secrets.env and .llz/vars.env (the files `llz tokens`
+# writes; gitignored). The default --env is e2e-local, never the GitHub e2e's.
 #
 # ONE RECIPE LINE: the makefile-recipe budget had exactly one to spare, and the
 # logic belongs in the tested Go verb anyway.
