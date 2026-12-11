@@ -26,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/envreq"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/templateid"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/tfenc"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/tokenprobe"
 )
@@ -82,7 +83,7 @@ func Preflight(ctx context.Context, c Config, get func(string) string, branch st
 	if c.Lane == LanePlatform && c.InstanceRepo != "" && !repoSlug.MatchString(c.InstanceRepo) {
 		res.Problems = append(res.Problems, Problem{
 			What: fmt.Sprintf("E2E_INSTANCE_REPO %q is not <owner>/<name>", c.InstanceRepo),
-			Fix:  []string{"Use the repo slug, not a URL and without .git, e.g. akamai-consulting/lke-landing-zone-example."},
+			Fix:  []string{"Use the repo slug, not a URL and without .git, e.g. " + templateid.ExampleRepo() + "."},
 		})
 	}
 	res.Problems, res.Warnings = probeTokens(c, get, d.Probe, res.Problems, res.Warnings)
@@ -100,7 +101,7 @@ func Preflight(ctx context.Context, c Config, get func(string) string, branch st
 		})
 	case !onGitHub:
 		res.Problems = append(res.Problems, Problem{
-			What: "commit " + short(c.SHA) + " is not on github.com/" + c.UpstreamOrg + "/lke-landing-zone",
+			What: "commit " + short(c.SHA) + " is not on github.com/" + templateRepo(c.UpstreamOrg),
 			Fix:  []string{pushFix},
 		})
 	default:
@@ -172,7 +173,7 @@ func probeTokens(c Config, get func(string) string, probe ProbeFunc, problems []
 }
 
 func commitOnGitHub(ctx context.Context, h HTTPFunc, org, sha string) (bool, error) {
-	url := fmt.Sprintf("https://api.github.com/repos/%s/lke-landing-zone/commits/%s", org, sha)
+	url := fmt.Sprintf("https://api.github.com/repos/%s/commits/%s", templateRepo(org), sha)
 	status, _, err := h(ctx, http.MethodGet, url, map[string]string{"Accept": "application/vnd.github+json"})
 	if err != nil {
 		return false, err
@@ -195,9 +196,9 @@ func imageProblems(ctx context.Context, h HTTPFunc, c Config, branch string) []P
 	build := Problem{
 		What: "the signed in-cluster image ghcr.io/" + repo + ":" + tag + " does not exist",
 		Fix: []string{
-			fmt.Sprintf("Build it on GitHub (public repo, so no billed minutes): gh workflow run build-images.yml --repo %s/lke-landing-zone --ref %s -f image=llz -f sha=%s",
-				c.UpstreamOrg, branchOr(branch), c.SHA),
-			"Wait for it: gh run watch --repo " + c.UpstreamOrg + "/lke-landing-zone  — then re-run. Kyverno only admits an image that workflow signed, so a local build cannot stand in.",
+			fmt.Sprintf("Build it on GitHub (public repo, so no billed minutes): gh workflow run build-images.yml --repo %s --ref %s -f image=llz -f sha=%s",
+				templateRepo(c.UpstreamOrg), branchOr(branch), c.SHA),
+			"Wait for it: gh run watch --repo " + templateRepo(c.UpstreamOrg) + "  — then re-run. Kyverno only admits an image that workflow signed, so a local build cannot stand in.",
 		},
 	}
 	status, body, err := h(ctx, http.MethodGet, "https://ghcr.io/token?scope=repository:"+repo+":pull&service=ghcr.io", nil)
@@ -227,8 +228,12 @@ func imageProblems(ctx context.Context, h HTTPFunc, c Config, branch string) []P
 	case status == http.StatusNotFound:
 		return []Problem{build}
 	}
-	return []Problem{{What: fmt.Sprintf("ghcr.io answered HTTP %d for %s:%s", status, repo, tag), Fix: []string{"Re-run; if it persists, check https://github.com/" + c.UpstreamOrg + "/lke-landing-zone/pkgs/container/llz"}}}
+	return []Problem{{What: fmt.Sprintf("ghcr.io answered HTTP %d for %s:%s", status, repo, tag), Fix: []string{"Re-run; if it persists, check https://github.com/" + templateRepo(c.UpstreamOrg) + "/pkgs/container/llz"}}}
 }
+
+// templateRepo is the template's owner/name under org. The name is templateid's,
+// so a renamed template cannot leave a stale copy here.
+func templateRepo(org string) string { return org + "/" + templateid.Name }
 
 func short(sha string) string {
 	if len(sha) > 12 {

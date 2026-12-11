@@ -24,6 +24,8 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/templateid"
 )
 
 // Phase groups steps by what failure means for them.
@@ -129,7 +131,7 @@ func (c Config) withDefaults() Config {
 		c.ObjCluster = "us-ord-1"
 	}
 	if c.UpstreamOrg == "" {
-		c.UpstreamOrg = "akamai-consulting"
+		c.UpstreamOrg = templateid.DefaultOrg
 	}
 	return c
 }
