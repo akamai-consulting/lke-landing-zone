@@ -7,9 +7,9 @@ package onboard
 // PAT needs two GitHub grants whose endpoints and consumers differ, and the
 // advice is restated in SEVEN carriers:
 //
-//	1. ghFineGrainedSecretsWriteURL — the pre-filled creation link  } asserted
+//	1. credguide.GHFineGrainedSecretsWriteURL — the pre-filled creation link  } asserted
 //	2. catalog()'s Note                                            } in THIS
-//	3. secretsWritePATLabel — the on-screen choice                 } file
+//	3. credguide.SecretsWritePATLabel — the on-screen choice                 } file
 //	6. llz-bootstrap-openbao.yml's require-secret --hint           } (read off
 //	7. llz-terraform.yml's require-secret --hint                   }  disk)
 //
@@ -29,6 +29,7 @@ package onboard
 // Coverage was complete across the two packages; the description of it was not.
 
 import (
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"os"
 	"path/filepath"
 	"strings"
@@ -57,7 +58,7 @@ func assertNamesBothGrants(t *testing.T, where, text string) {
 
 // 1. The pre-filled PAT creation URL — what the operator's browser asks GitHub for.
 func TestPATCreationURLRequestsBothGrants(t *testing.T) {
-	u := ghFineGrainedSecretsWriteURL("llz-openbao-secrets-write", "acme")
+	u := credguide.GHFineGrainedSecretsWriteURL("llz-openbao-secrets-write", "acme")
 	for _, q := range []string{"environments=write", "secrets=write"} {
 		if !strings.Contains(u, q) {
 			t.Errorf("pre-fill must request %s; got %q", q, u)
@@ -79,7 +80,7 @@ func TestCatalogNoteNamesBothGrants(t *testing.T) {
 // 3. The on-screen label — what the operator reads while pasting the token, and
 // therefore the worst of the five to leave stale.
 func TestGatherLabelNamesBothGrants(t *testing.T) {
-	assertNamesBothGrants(t, "gatherGH label", secretsWritePATLabel("acme/platform"))
+	assertNamesBothGrants(t, "gatherGH label", credguide.SecretsWritePATLabel("acme/platform"))
 }
 
 // 4. The delivered workflows' require-secret hints. On disk, the way the docs and

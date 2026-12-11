@@ -75,6 +75,15 @@ RETRY := template-scripts/ci/with-retry.sh
 # environment. Raise it when AssertEncryption's orchestration gets a seam worth
 # testing through.
 
+# internal/shared/credguide = 86: banked at the local reading (87.9) less ~1.5pp.
+# The URL builders' own tests live in verbs/onboard beside the prompts that print
+# them, so this package's figure counts only For() and the guide table.
+
+# internal/verbs/e2elocal = 77: banked at the local reading (78.7, macOS/arm64)
+# less the ~1.5pp the rule above asks for. Uncovered: OSExec/NetHTTP (real
+# processes and sockets) and the cobra wiring; the runner, plan, preflight and
+# driver are covered through fakes.
+
 COVERAGE_MINS := \
 	internal/cli=71 \
 	internal/cli/deps=41 \
@@ -213,7 +222,9 @@ COVERAGE_MINS := \
 	internal/shared/ghaout=81 \
 	internal/extensions/lifecycle/credrotate=63 \
 	internal/extensions/lifecycle/database=64 \
-	internal/shared/proc=57
+	internal/shared/proc=57 \
+	internal/verbs/e2elocal=77 \
+	internal/shared/credguide=86
 
 help:
 	@echo "lke-landing-zone — template repository targets"
@@ -283,6 +294,13 @@ help:
 	@echo "                  the CI 'Lint' workflow (.github/workflows/lint.yml): go + shell +"
 	@echo "                  py + actions, \$$(LINT_TF), and \$$(LINT_K8S). The kind server-side"
 	@echo "                  dry-run is CI-only (needs Docker/kind)."
+	@echo "  ci-local        Every PR gate in one go: LINT_ALL=1 lint + coverage,"
+	@echo "                  test-race, chart-pin-guard, upgrade-test, gitleaks."
+	@echo "                  Use -k to see every failure. Skips the kind dry-run."
+	@echo "  ci-local-e2e    The release e2e from this machine (no Actions runner)."
+	@echo "                  Checks credentials first and says how to get any missing."
+	@echo "                  LANE=infra|platform, YES=1 to create resources,"
+	@echo "                  ARGS=--teardown-only to finish a previous run's destroy."
 	@echo
 	@echo "Instance test:"
 	@echo "  instance-test   Local, no-cloud smoke test: copier-instantiate the template"
@@ -1253,6 +1271,62 @@ lint:
 		$(MAKE) --no-print-directory actions-lint; \
 	fi; \
 	$(MAKE) --no-print-directory llz-gates
+
+# ci-local: every PR gate GitHub would run, on this machine, in one command — for
+# when the hosted pipeline is not in use. It is `make LINT_ALL=1 lint` (lint.yml's
+# kubernetes / terraform / scaffold / docs / instantiate jobs, Budget gates, Chart
+# version guard) PLUS what that list leaves out: the go-tests job's coverage floors
+# and race gate, chart-pin-guard, upgrade-test, and Secret scan.
+#
+# NO RECIPE, ON PURPOSE. Only prerequisites, so it adds nothing to the
+# makefile-recipe budget in .untestable-budget.yaml. The target-specific LINT_ALL
+# reaches `lint` because target variables apply to a target's prerequisites. Make
+# runs them in the listed order and stops at the first red one; `make -k ci-local`
+# keeps going and reports every failure.
+#
+# NOT COVERED: lint.yml's `dry-run` job (server-side apply, overlay appliability,
+# VAP and Kyverno admission against a kind cluster) — it is inline workflow shell
+# with no make target. Neither is anything that publishes or touches a real
+# cluster (build-images, publish-charts, llz-release, release-e2e*).
+#
+# COVERAGE READS HIGH ON macOS/arm64 (see COVERAGE_MINS): a floor that passes here
+# by under ~1pp can still fail on linux/amd64.
+#
+# THE GO TOOLCHAIN IS PINNED TO tools/go.mod, as setup-go does in CI. A newer local
+# Go breaks the `go run` staticcheck fallback outright ("export data version 4 is
+# greater than maximum supported version 2"), and is not what CI measures anyway.
+#
+# RUN IT FROM A CHECKOUT CI WOULD RECOGNISE. CI starts from a fresh, full-history
+# clone; this runs in your working tree. Two things in a working tree fail it for
+# reasons that are not in the code: nested git checkouts left inside the repo
+# (the tree-walking guards lint them as if they were the repo, and copier treats
+# them as submodules), and a shallow clone (upgrade-test needs the release tags —
+# `git fetch --unshallow --tags`).
+.PHONY: ci-local
+ci-local: export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' tools/go.mod)
+ci-local: export LINT_ALL := 1
+ci-local: lint coverage test-race chart-pin-guard upgrade-test gitleaks
+
+# ci-local-e2e: the release e2e, run from this machine instead of the instance
+# repo's (billed) runners — `llz ci e2e-local`, whose --help is the reference.
+#
+#   make ci-local-e2e                      preflight + plan only; creates nothing
+#   make ci-local-e2e YES=1                infra lane: VPC + cluster + data, no-op re-plan, destroy
+#   make ci-local-e2e LANE=platform YES=1  adds the OpenBao/APL bootstrap + assert suite
+#   make ci-local-e2e ARGS=--teardown-only YES=1   finish a kept or failed run's teardown
+#
+# FIRST, EVERY CREDENTIAL IS CHECKED — present, and probed the way `llz doctor`
+# probes it, so a dead or under-scoped token stops the run too. Anything wrong is
+# listed with how to fix it, and nothing is created. Credentials come from the
+# environment, then .llz/secrets.env and .llz/vars.env (the files `llz tokens`
+# writes; gitignored). The default --env is e2e-local, never the GitHub e2e's.
+#
+# ONE RECIPE LINE: the makefile-recipe budget had exactly one to spare, and the
+# logic belongs in the tested Go verb anyway.
+.PHONY: ci-local-e2e
+ci-local-e2e: export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' tools/go.mod)
+ci-local-e2e: llz
+	bin/llz $(if $(YES),--yes) ci e2e-local --lane $(or $(LANE),infra) $(ARGS)
 
 
 # ── Audit ─────────────────────────────────────────────────────────────────────

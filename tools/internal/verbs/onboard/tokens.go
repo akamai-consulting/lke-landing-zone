@@ -19,6 +19,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"os"
 	"strings"
 	"time"
@@ -162,8 +163,8 @@ func RunTokens(o Opts, admin bool, env, cluster, bucket, repo string) error {
 	clusterID := clusterFromEndpoint(vars["TF_STATE_ENDPOINT"])
 	if needKeys || !have("LINODE_API_TOKEN", true) {
 		fmt.Printf("\n%s API token — full Read/Write (provisioning; also creates the state bucket)\n", color.Bold("[Linode]"))
-		openURL(o, linodeTokensURL)
-		fmt.Printf("      %s %s\n", color.Dim("create at:"), color.Cyan(linodeTokensURL))
+		openURL(o, credguide.LinodeTokensURL)
+		fmt.Printf("      %s %s\n", color.Dim("create at:"), color.Cyan(credguide.LinodeTokensURL))
 		token := cli.Prompt(in, "Linode PAT")
 		if token == "" {
 			return fmt.Errorf("a Linode PAT is required")
@@ -250,7 +251,7 @@ func RunTokens(o Opts, admin bool, env, cluster, bucket, repo string) error {
 	// (Environments: write — "Secrets" does not cover environment secrets), and
 	// the in-cluster harbor-robot-provisioner publishes the REPO-level HARBOR_*
 	// secrets with the same PAT (Secrets: write — Environments does not cover
-	// those). Neither implies the other; see ghFineGrainedSecretsWriteURL, whose
+	// those). Neither implies the other; see credguide.GHFineGrainedSecretsWriteURL, whose
 	// pre-fill requests both. A classic repo+workflow PAT carries all three —
 	// offer both. Either way the PAT owner must be Environment admin on every
 	// infra-<env> environment, or the --env-scoped writes 401.
@@ -262,10 +263,10 @@ func RunTokens(o Opts, admin bool, env, cluster, bucket, repo string) error {
 	// five it is the worst one to leave stale.
 	gatherGH("OPENBAO_SECRETS_WRITE_TOKEN",
 		"CI persists OpenBao unseal keys into the infra-<env> environment (you must also be Environment admin on it)",
-		secretsWritePATLabel(instanceRepo),
-		ghFineGrainedSecretsWriteURL("llz-openbao-secrets-write", owner),
+		credguide.SecretsWritePATLabel(instanceRepo),
+		credguide.GHFineGrainedSecretsWriteURL("llz-openbao-secrets-write", owner),
 		"classic (scopes repo + workflow)",
-		ghTokenURL("repo,workflow", "llz-openbao-secrets-write"))
+		credguide.GHTokenURL("repo,workflow", "llz-openbao-secrets-write"))
 	// HARD-required by terraform apply: apl-core's otomi.git.password + the
 	// argocd repo Secrets. apl-operator PUSHES its values tree to this repo, so
 	// the PAT needs Contents: write (the in-cluster Gitea is obsoleted). The
@@ -274,7 +275,7 @@ func RunTokens(o Opts, admin bool, env, cluster, bucket, repo string) error {
 	gatherGH("APL_VALUES_REPO_TOKEN",
 		"apl-core values repo (otomi.git) + argocd repo Secrets; apl-operator PUSHES its values tree here",
 		"fine-grained (Contents: write pre-filled; Only select repositories: "+instanceRepo+")",
-		ghFineGrainedTokenURL("llz-apl-values-repo", owner, "apl-core values repo (otomi.git) + argocd repo Secrets"),
+		credguide.GHFineGrainedTokenURL("llz-apl-values-repo", owner, "apl-core values repo (otomi.git) + argocd repo Secrets"),
 		"", "")
 	// (The template repo + its first-party modules are public, so no TEMPLATE_TOKEN
 	// is needed — the reusable workflows check it out anonymously.)
@@ -534,20 +535,6 @@ func DeniedCredentialsError(n int, repo string) error {
 	return fmt.Errorf("%d required credential(s) on %s authenticate but lack a required permission — RE-SCOPE them, do not rotate (see the scope notes above)", n, repo)
 }
 
-// secretsWritePATLabel is the on-screen choice an operator reads while pasting
-// OPENBAO_SECRETS_WRITE_TOKEN — the fifth copy of this credential's permission
-// advice, and the one that was last to be corrected.
-//
-// A NAMED FUNCTION SO A GATE CAN SEE IT. It was an inline literal in a call
-// three frames deep, which is reachable by grep and by review and by nothing
-// else; the drift class it belongs to has now been caught twice by human reading
-// and never by CI. Hoisting it costs one function and puts it inside
-// pat_guidance_drift_test.go's reach with the other four.
-func secretsWritePATLabel(instanceRepo string) string {
-	return "fine-grained, recommended (Actions: write + Environments: write + Secrets: write; " +
-		"Only select repositories: " + instanceRepo + ")"
-}
-
 // CredentialRefusal is the ONE decision both `llz tokens` and `llz doctor` make
 // about a probe result: does what we just measured stop the operator here?
 //
@@ -793,12 +780,12 @@ func configureTemplateHarness(o Opts, in *bufio.Scanner, instanceRepo, clusterID
 		if i := strings.IndexByte(instanceRepo, '/'); i > 0 {
 			owner = instanceRepo[:i]
 		}
-		classicURL := ghTokenURL("repo,workflow", "llz-e2e-dispatch")
-		fineURL := ghFineGrainedDispatchURL("llz-e2e-dispatch", owner)
+		classicURL := credguide.GHTokenURL("repo,workflow", "llz-e2e-dispatch")
+		fineURL := credguide.GHFineGrainedDispatchURL("llz-e2e-dispatch", owner)
 		openURL(o, classicURL)
 		fmt.Printf("    • E2E_DISPATCH_TOKEN — drives the e2e instance repo %s (force-push the instantiated tree, dispatch/watch its workflows, and open the throwaway PR that proves its PR-gated CI runs)\n", instanceRepo)
 		fmt.Printf("      classic (scopes repo + workflow, recommended): %s\n", classicURL)
-		fmt.Printf("      fine-grained (then set %s; Only select repositories: %s):\n        %s\n", tokensPromptFineGrained, instanceRepo, fineURL)
+		fmt.Printf("      fine-grained (then set %s; Only select repositories: %s):\n        %s\n", credguide.DispatchFineGrainedPerms, instanceRepo, fineURL)
 		dispatch = cli.Prompt(in, "E2E_DISPATCH_TOKEN (Enter to skip)")
 		if dispatch != "" {
 			dispArgv = []string{"gh", "secret", "set", "E2E_DISPATCH_TOKEN", "--repo", tr}

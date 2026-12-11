@@ -77,6 +77,7 @@ import (
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/extension/registry"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/ghsecret"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/argodiag"
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/e2elocal"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/mutate"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/phasetiming"
 	"github.com/akamai-consulting/lke-landing-zone/tools/internal/verbs/recondiag"
@@ -107,7 +108,7 @@ func ciCmd() *cobra.Command {
 			"in internal/terraform + internal/linode behind unit tests; these commands are\n" +
 			"the thin orchestration over it.",
 	}
-	c.AddCommand(tofudriver.TFImportCmd(), tofudriver.TFApplyCmd(), tofudriver.PlanCmd(), tofudriver.OutputCmd(), tofudriver.DestroyCmd(), teardown.ReapVolumesCmd(), teardown.ReapNodeBalancersCmd(), teardown.ReapObjKeysCmd(),
+	c.AddCommand(e2elocal.Cmd(), tofudriver.TFImportCmd(), tofudriver.TFApplyCmd(), tofudriver.PlanCmd(), tofudriver.OutputCmd(), tofudriver.DestroyCmd(), teardown.ReapVolumesCmd(), teardown.ReapNodeBalancersCmd(), teardown.ReapObjKeysCmd(),
 		configreadiness.PreflightCmd(), configreadiness.RequireRepoConfigCmd(), assertobjstore.VerifyObjectStorageCmd(), converge.HealthCmd(), converge.HealthInClusterCmd(), converge.ConvergeCmd(),
 		assertplatform.AplVersionCmd(),
 		assertplatform.AplDeployedVersionCmd(),

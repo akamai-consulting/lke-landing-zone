@@ -1,6 +1,7 @@
 package onboard
 
 import (
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"net/url"
 	"strings"
 	"testing"
@@ -43,7 +44,7 @@ func TestAdminFlagAndBanner(t *testing.T) {
 }
 
 func TestGhFineGrainedDispatchURL(t *testing.T) {
-	u, err := url.Parse(ghFineGrainedDispatchURL("llz-e2e-dispatch", "my-org"))
+	u, err := url.Parse(credguide.GHFineGrainedDispatchURL("llz-e2e-dispatch", "my-org"))
 	if err != nil {
 		t.Fatalf("not a valid URL: %v", err)
 	}
@@ -60,7 +61,7 @@ func TestGhFineGrainedDispatchURL(t *testing.T) {
 		}
 	}
 	// owner omitted -> no target_name.
-	if q2 := mustQuery(t, ghFineGrainedDispatchURL("n", "")); q2.Has("target_name") {
+	if q2 := mustQuery(t, credguide.GHFineGrainedDispatchURL("n", "")); q2.Has("target_name") {
 		t.Errorf("empty owner should omit target_name, got %v", q2)
 	}
 }

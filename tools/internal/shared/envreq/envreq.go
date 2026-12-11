@@ -23,6 +23,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"unicode/utf8"
 
@@ -512,9 +513,14 @@ func padColor(plain string, paint func(string) string, width int) string {
 }
 
 // LoadEnvFiles reads the gathered .llz/*.env (empty maps if absent).
-func LoadEnvFiles() (secrets, vars map[string]string) {
-	secrets = readEnvFile(".llz/secrets.env")
-	vars = readEnvFile(".llz/vars.env")
+func LoadEnvFiles() (secrets, vars map[string]string) { return LoadEnvFilesIn(".") }
+
+// LoadEnvFilesIn reads dir/.llz/*.env. `llz ci e2e-local` reads the template
+// checkout's from wherever it is run, so the same files `llz tokens` writes
+// serve both the GitHub e2e setup and the local one.
+func LoadEnvFilesIn(dir string) (secrets, vars map[string]string) {
+	secrets = readEnvFile(filepath.Join(dir, ".llz", "secrets.env"))
+	vars = readEnvFile(filepath.Join(dir, ".llz", "vars.env"))
 	if secrets == nil {
 		secrets = map[string]string{}
 	}
