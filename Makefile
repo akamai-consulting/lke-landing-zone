@@ -75,6 +75,10 @@ RETRY := template-scripts/ci/with-retry.sh
 # environment. Raise it when AssertEncryption's orchestration gets a seam worth
 # testing through.
 
+# internal/shared/credguide = 86: banked at the local reading (87.9) less ~1.5pp.
+# The URL builders' own tests live in verbs/onboard beside the prompts that print
+# them, so this package's figure counts only For() and the guide table.
+
 # internal/verbs/e2elocal = 77: banked at the local reading (78.7, macOS/arm64)
 # less the ~1.5pp the rule above asks for. Uncovered: OSExec/NetHTTP (real
 # processes and sockets) and the cobra wiring; the runner, plan, preflight and
@@ -219,7 +223,8 @@ COVERAGE_MINS := \
 	internal/extensions/lifecycle/credrotate=63 \
 	internal/extensions/lifecycle/database=64 \
 	internal/shared/proc=57 \
-	internal/verbs/e2elocal=77
+	internal/verbs/e2elocal=77 \
+	internal/shared/credguide=86
 
 help:
 	@echo "lke-landing-zone — template repository targets"

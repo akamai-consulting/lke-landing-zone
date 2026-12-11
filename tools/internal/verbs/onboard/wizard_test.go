@@ -1,6 +1,7 @@
 package onboard
 
 import (
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"os"
 	"path/filepath"
 	"testing"
@@ -9,10 +10,10 @@ import (
 )
 
 func TestGhTokenURL(t *testing.T) {
-	got := ghTokenURL("repo,workflow", "llz-openbao-secrets-write")
+	got := credguide.GHTokenURL("repo,workflow", "llz-openbao-secrets-write")
 	want := "https://github.com/settings/tokens/new?scopes=repo,workflow&description=llz-openbao-secrets-write"
 	if got != want {
-		t.Errorf("ghTokenURL\n got: %s\nwant: %s", got, want)
+		t.Errorf("credguide.GHTokenURL\n got: %s\nwant: %s", got, want)
 	}
 }
 
