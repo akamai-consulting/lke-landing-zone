@@ -242,16 +242,20 @@ func TestPreflightProbesTheTokens(t *testing.T) {
 		for _, r := range reqs {
 			gotReqs = append(gotReqs, r.Name)
 		}
-		return map[string]tokenprobe.TokenValidity{
+		// Built as locals, not inline in the return: gofmt 1.25 and 1.27 indent a
+		// multi-value return of composite literals differently.
+		validity := map[string]tokenprobe.TokenValidity{
 			"LINODE_API_TOKEN":   {Name: "LINODE_API_TOKEN", Status: tokenprobe.VInvalid, Detail: "401"},
 			"E2E_DISPATCH_TOKEN": {Name: "E2E_DISPATCH_TOKEN", Status: tokenprobe.VWarn, Detail: "expires in 3d"},
-		}, map[string][]tokenprobe.CapabilityResult{
+		}
+		caps := map[string][]tokenprobe.CapabilityResult{
 			"OPENBAO_SECRETS_WRITE_TOKEN": {
 				{Name: "OPENBAO_SECRETS_WRITE_TOKEN", Op: "write infra-<region> environment secrets", Status: tokenprobe.CapDenied, Detail: "403"},
 				{Name: "OPENBAO_SECRETS_WRITE_TOKEN", Op: "read/write REPO-level Actions secrets", Status: tokenprobe.CapOK},
 			},
 			"GHCR_READ_TOKEN": {{Name: "GHCR_READ_TOKEN", Op: "pull", Status: tokenprobe.CapDenied, Detail: "403"}},
 		}
+		return validity, caps
 	}
 	res := Preflight(context.Background(), Config{Lane: LanePlatform, SHA: testSHA, InstanceRepo: "o/r"}, get, "main", false, d)
 

@@ -23,6 +23,12 @@ ACTIONLINT_VERSION = 1.7.7
 # firewall-cidrs / firewall-controller commands moved to the private
 # lke-landing-zone-internal repo.
 GO_DIR := tools
+# The Go CI runs: setup-go installs exactly the `go` line of tools/go.mod. Targets
+# that must agree with CI export it as GOTOOLCHAIN. A newer local Go is not CI's
+# Go: gofmt 1.27 and 1.25 indent a multi-value `return` of composite literals
+# differently, so a file clean under one fails fmt-check under the other — PR
+# #579 went red in CI with a local fmt-check green.
+GO_TOOLCHAIN := go$(shell sed -n 's/^go //p' $(GO_DIR)/go.mod)
 # Bounded retry wrapper for flaky network fetches (helm index refreshes / chart
 # pulls) — a transient upstream 5xx/DNS blip shouldn't fail a build. See the script.
 RETRY := template-scripts/ci/with-retry.sh
@@ -375,11 +381,16 @@ llz:
 
 # ── Lint ─────────────────────────────────────────────────────────────────────
 
+# gofmt is NOT the one on PATH: GOTOOLCHAIN switches `go`, never a bare `gofmt`,
+# so both targets run the pinned toolchain's own gofmt from `go env GOROOT`. If
+# that toolchain cannot be fetched, GOROOT is empty and /bin/gofmt does not exist,
+# so the check fails rather than passing having formatted nothing.
+fmt fmt-check: export GOTOOLCHAIN := $(GO_TOOLCHAIN)
 fmt:
-	cd $(GO_DIR) && gofmt -w .
+	cd $(GO_DIR) && "$$(go env GOROOT)/bin/gofmt" -w .
 
 fmt-check:
-	@cd $(GO_DIR) && out=$$(gofmt -l .); \
+	@cd $(GO_DIR) && out=$$("$$(go env GOROOT)/bin/gofmt" -l .) || exit 1; \
 	if [ -n "$$out" ]; then \
 		echo "gofmt: the following files need formatting:"; echo "$$out"; exit 1; \
 	fi
@@ -1303,7 +1314,7 @@ lint:
 # them as submodules), and a shallow clone (upgrade-test needs the release tags —
 # `git fetch --unshallow --tags`).
 .PHONY: ci-local
-ci-local: export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' tools/go.mod)
+ci-local: export GOTOOLCHAIN := $(GO_TOOLCHAIN)
 ci-local: export LINT_ALL := 1
 ci-local: lint coverage test-race chart-pin-guard upgrade-test gitleaks
 
@@ -1324,7 +1335,7 @@ ci-local: lint coverage test-race chart-pin-guard upgrade-test gitleaks
 # ONE RECIPE LINE: the makefile-recipe budget had exactly one to spare, and the
 # logic belongs in the tested Go verb anyway.
 .PHONY: ci-local-e2e
-ci-local-e2e: export GOTOOLCHAIN := go$(shell sed -n 's/^go //p' tools/go.mod)
+ci-local-e2e: export GOTOOLCHAIN := $(GO_TOOLCHAIN)
 ci-local-e2e: llz
 	bin/llz $(if $(YES),--yes) ci e2e-local --lane $(or $(LANE),infra) $(ARGS)
 
