@@ -5,7 +5,7 @@ package onboard
 //
 // THE SPLIT CONTRACT THAT BIT. `llz ci assert-instance-pr-gates` needs
 // pull-requests:write; the release-e2e workflows were updated to SAY so, and
-// ghFineGrainedDispatchURL — the only code that actually pre-fills the token
+// credguide.GHFineGrainedDispatchURL — the only code that actually pre-fills the token
 // creation page — was not. A token minted from the wizard would have passed the
 // presence check and then died ~10 minutes into the run at `gh pr create` with
 // "Resource not accessible by integration": the exact failure the documented
@@ -13,16 +13,17 @@ package onboard
 // contract; only one of them is executable, so the test holds them together.
 
 import (
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"net/url"
 	"strings"
 	"testing"
 )
 
 func TestDispatchTokenURLCarriesEveryPermissionTheE2EUses(t *testing.T) {
-	raw := ghFineGrainedDispatchURL("llz-e2e-dispatch", "acme")
+	raw := credguide.GHFineGrainedDispatchURL("llz-e2e-dispatch", "acme")
 	u, err := url.Parse(raw)
 	if err != nil {
-		t.Fatalf("ghFineGrainedDispatchURL produced an unparseable URL %q: %v", raw, err)
+		t.Fatalf("credguide.GHFineGrainedDispatchURL produced an unparseable URL %q: %v", raw, err)
 	}
 	q := u.Query()
 	for perm, why := range map[string]string{
@@ -48,7 +49,7 @@ func TestDispatchTokenPromptNamesPullRequests(t *testing.T) {
 	// The prompt is printed by tokens.go; assert on the literal it shares with
 	// the URL builder so the two cannot drift apart silently.
 	const wantPerm = "Pull requests"
-	src := tokensPromptFineGrained
+	src := credguide.DispatchFineGrainedPerms
 	if !strings.Contains(src, wantPerm) {
 		t.Errorf("the fine-grained token instruction does not mention %q, so an operator following it "+
 			"produces a token missing the permission the PR-gate probe needs: %q", wantPerm, src)

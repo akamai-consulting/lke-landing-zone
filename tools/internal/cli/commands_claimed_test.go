@@ -84,6 +84,7 @@ var unclaimedCommands = []string{
 	"ci destroy-unwedge",
 	"ci diagnose-argocd",
 	"ci diagnose-reconciler",
+	"ci e2e-local",
 	"ci gates",
 	"ci gen-toc",
 	"ci managed-fresh",

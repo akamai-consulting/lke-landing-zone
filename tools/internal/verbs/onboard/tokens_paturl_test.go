@@ -3,12 +3,13 @@ package onboard
 // tokens_paturl_test.go — one test that travelled with the wrong file.
 //
 // It lived in token_capability_test.go and moved with it to internal/tokeninv,
-// but its subject is ghFineGrainedSecretsWriteURL: the WIZARD's pre-filled PAT
+// but its subject is credguide.GHFineGrainedSecretsWriteURL: the WIZARD's pre-filled PAT
 // link, in tokens.go, which is credential PROVISIONING and deliberately stayed in
 // package main. Third instance of the same lesson this branch keeps re-learning —
 // a test's filename says where someone put it, not what it is about.
 
 import (
+	"github.com/akamai-consulting/lke-landing-zone/tools/internal/shared/credguide"
 	"strings"
 	"testing"
 )
@@ -30,7 +31,7 @@ import (
 // Neither grant implies the other, so the link must request both and this test
 // must fail if either goes missing.
 func TestSecretsWritePATURLRequestsBothSecretPermissions(t *testing.T) {
-	u := ghFineGrainedSecretsWriteURL("llz-openbao-secrets-write", "acme")
+	u := credguide.GHFineGrainedSecretsWriteURL("llz-openbao-secrets-write", "acme")
 	if !strings.Contains(u, "environments=write") {
 		t.Errorf("pre-fill must request environments=write (the infra-<env> secrets CI writes back); got %q", u)
 	}

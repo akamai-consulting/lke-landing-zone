@@ -62,6 +62,38 @@ flow (`gh release download`, the authenticated `curl`, `llz self-update`) is the
 same harness with `LLZ_FUNCTIONAL_NET=1`; it runs against a real release in
 `release-e2e.yml`, not on every commit.
 
+## Run CI locally
+
+CI minutes are billed, so run the long checks on your machine before you push.
+
+```bash
+make ci-local    # lint (LINT_ALL=1), coverage, test-race, chart-pin-guard, upgrade-test, gitleaks
+```
+
+`make ci-local` runs every check and reports every failure. It pins Go to the
+version in `tools/go.mod`, as CI does. Run it from a full-history clone with no
+nested git checkouts inside the repo: `upgrade-test` needs the release tags
+(`git fetch --unshallow --tags`), and nested checkouts get linted as if they
+were the repo. It does not cover `lint.yml`'s kind-cluster `dry-run` job or
+anything that publishes or touches a real cluster.
+
+The release e2e can also run from here instead of on the instance repo's runners:
+
+```bash
+make ci-local-e2e                               # check credentials and print the plan; creates nothing
+make ci-local-e2e YES=1                         # infra lane: VPC, cluster, data, no-op re-plan, destroy
+make ci-local-e2e LANE=platform YES=1           # adds the OpenBao/APL bootstrap and the assert suite
+make ci-local-e2e ARGS=--teardown-only YES=1    # finish the teardown of a kept or failed run
+```
+
+It reads credentials from the environment, then from `.llz/secrets.env` and
+`.llz/vars.env` (the gitignored files `llz tokens` writes). Before creating
+anything, it checks that each credential is present and probes it as
+`llz doctor` does; if any is missing, dead or under-scoped, it lists how to fix
+each one and stops. The default environment is `e2e-local`, so it never collides
+with the GitHub e2e's warm cluster. `bin/llz ci e2e-local --help` is the full
+reference.
+
 ## Scaffold a new deployment
 
 To generate an environment for a downstream instance repo:
